@@ -1,37 +1,71 @@
 """Grounding DINO boxes and SAM 2 masks for one RGB frame."""
 
-from io import BytesIO
+import os
 from pathlib import Path
+import subprocess
 import sys
+from tempfile import TemporaryDirectory
 
 import numpy as np
 
 
-def serve(gpu):
-    from contextlib import redirect_stdout
+PROJECT = Path(__file__).resolve().parents[1]
+
+
+def segment(rgb, gpu):
+    runtime = PROJECT / "envs/text_perception"
+    env = os.environ.copy()
+    for name in ("PYTHONHOME", "LD_LIBRARY_PATH"):
+        env.pop(name, None)
+    env["PYTHONPATH"] = str(runtime / "lib/python3.10/site-packages")
+    # Keep the image and masks on files so Kit's subprocess stdio is only used
+    # for text diagnostics, including when this runs in the WebRTC experience.
+    with TemporaryDirectory(prefix="water-pouring-vision-") as folder:
+        request = Path(folder) / "rgb.npy"
+        response = Path(folder) / "masks.npz"
+        log = Path(folder) / "worker.log"
+        np.save(request, np.ascontiguousarray(rgb[..., :3]))
+        command = [str(runtime / "bin/python"), str(Path(__file__).resolve()),
+                   str(request), str(response), str(gpu)]
+        try:
+            with log.open("wb") as output:
+                result = subprocess.run(command, env=env, stdin=subprocess.DEVNULL,
+                                        stdout=output, stderr=subprocess.STDOUT, timeout=90)
+        except subprocess.TimeoutExpired as error:
+            raise RuntimeError("DINO/SAM localization timed out") from error
+        messages = log.read_text(errors="replace").strip()
+        if messages:
+            print(messages, flush=True)
+        if result.returncode or not response.is_file() or response.stat().st_size == 0:
+            detail = messages.splitlines()[-1] if messages else "worker returned no masks"
+            raise RuntimeError(f"DINO/SAM localization failed (exit {result.returncode}): {detail}")
+        with np.load(response) as masks:
+            return {name: masks[name] for name in masks.files}
+
+
+def serve(request, response, gpu):
     import json
 
     import torch
     from PIL import Image
     from transformers import AutoModelForZeroShotObjectDetection, AutoProcessor
 
-    project = Path(__file__).resolve().parents[1]
-    sys.path.insert(0, str(project / "third_party/sam2"))
+    sys.path.insert(0, str(PROJECT / "third_party/sam2"))
     from sam2.build_sam import build_sam2
     from sam2.sam2_image_predictor import SAM2ImagePredictor
 
     torch.cuda.set_device(gpu)
-    rgb = np.load(BytesIO(sys.stdin.buffer.read()))
+    rgb = np.load(request)
     image = Image.fromarray(rgb)
-    with redirect_stdout(sys.stderr), torch.inference_mode():
-        model_path = project / "models/grounding-dino-tiny"
+    with torch.inference_mode():
+        model_path = PROJECT / "models/grounding-dino-tiny"
         processor = AutoProcessor.from_pretrained(str(model_path), local_files_only=True)
         detector = AutoModelForZeroShotObjectDetection.from_pretrained(
             str(model_path), local_files_only=True
         ).to("cuda").eval()
         predictor = SAM2ImagePredictor(build_sam2(
             "configs/sam2.1/sam2.1_hiera_t.yaml",
-            str(project / "models/sam2.1_hiera_tiny.pt"), device="cuda", apply_postprocessing=False,
+            str(PROJECT / "models/sam2.1_hiera_tiny.pt"), device="cuda", apply_postprocessing=False,
         ))
         boxes = {}
         for name, text in (("bottle", "water bottle."), ("cup", "drinking cup.")):
@@ -61,10 +95,8 @@ def serve(gpu):
                 name: predictor.predict(box=box, multimask_output=False)[0][0] > 0
                 for name, box in boxes.items()
             }
-    output = BytesIO()
-    np.savez_compressed(output, **masks)
-    sys.stdout.buffer.write(output.getvalue())
+    np.savez_compressed(response, **masks)
 
 
 if __name__ == "__main__":
-    serve(int(sys.argv[1]))
+    serve(sys.argv[1], sys.argv[2], int(sys.argv[3]))

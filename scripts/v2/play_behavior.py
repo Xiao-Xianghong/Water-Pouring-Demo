@@ -14,11 +14,12 @@ from omni.kit.viewport.utility import get_active_viewport
 from pxr import Usd
 
 scripts = str(Path(__file__).resolve().parent)
-sys.path.insert(0, scripts)
+shared_scripts = str(Path(scripts).parent)
+sys.path[:0] = [scripts, shared_scripts]
 try:
     # The WebRTC Kit process keeps Python imports when the saved USD is reopened.
     for name in ("water_scene", "water_control", "water_piper", "water_episode", "water_vision",
-                 "water_perception", "water_layout", "water_debug_window", "water_segmentation"):
+                 "water_perception", "water_layout", "water_debug_window", "grounded_masks", "water_segmentation"):
         if name in sys.modules:
             importlib.reload(sys.modules[name])
     from water_episode import CONTROL_HZ, run_motion
@@ -31,6 +32,7 @@ try:
     from water_vision import CupLevel
 finally:
     sys.path.remove(scripts)
+    sys.path.remove(shared_scripts)
 
 OVERVIEW = "/World/Overview"
 
