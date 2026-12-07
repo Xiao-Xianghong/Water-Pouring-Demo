@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*.log
+.env
+.env.*
+/assets/piper_girpper_D435/
+/envs/
+/models
+/third_party/
+/observations/
+/recordings/
+/runs/
+/scene/WaterPouring.usda
+/scripts/*.py
+!/scripts/grounded_masks.py
+!/scripts/piper_support.py
