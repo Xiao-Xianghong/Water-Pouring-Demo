@@ -1,5 +1,7 @@
 # PiPER 倒水 Demo · Water Pouring
 
+A demo about pouring water without spilling out the water. Dynamic robotic tasks, time-aware
+
 在 Isaac Sim 里使用 AgileX PiPER 从随机摆位的水瓶向杯中倒水。机器人靠视觉定位和液位读数决定何时回正。静置后，留在杯内的水达到杯容积的 85% 且低于 95% 为通过。
 
 打开 [WaterPouring_v2.usda](scene/WaterPouring_v2.usda)。场景使用不透明圆柱杯和一台斜俯视 RGB-D 相机。相机用于定位物体，也透过杯口测量液面。
