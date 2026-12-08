@@ -6,6 +6,8 @@ A demo about pouring water without spilling out the water. Dynamic robotic tasks
 
 打开 [WaterPouring_v2.usda](scene/WaterPouring_v2.usda)。场景使用不透明圆柱杯和一台斜俯视 RGB-D 相机。相机用于定位物体，也透过杯口测量液面。
 
+<img width="960" height="527" alt="Pouring_Water_5x" src="https://github.com/user-attachments/assets/67052e9e-6771-407b-837a-406539813f10" />
+
 ## 准备环境
 
 需要 Linux、NVIDIA CUDA GPU、Isaac Sim 6.1（目录内提供 `python.sh`）、Python 3.10 及其 `venv` 模块、`curl` 和 `tar`。从本项目根目录执行：
