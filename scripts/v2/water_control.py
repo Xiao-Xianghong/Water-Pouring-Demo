@@ -14,7 +14,7 @@ class PourStop:
 
     def update(self, time, fraction):
         self.recent.append((time, fraction))
-        while time - self.recent[0][0] > 0.42:
+        while time - self.recent[0][0] > 0.32:
             self.recent.popleft()
         if len(self.recent) < 4:
             self.forecast = None
@@ -24,6 +24,7 @@ class PourStop:
         before = float(np.median(fractions[:middle]))
         level = float(np.median(fractions[middle:]))
         rate = (level - before) / (times[middle:].mean() - times[:middle].mean())
-        # A splash can enter the image above the bulk liquid; require a sustained high reading.
+        # Fraction per second already accounts for how quickly a small cup fills.
+        # A fixed minimum fill before forecasting lets fast pours overflow.
         self.forecast = level + max(0.0, rate) * self.lag_s
-        return level >= self.target or (level >= self.target - 0.13 and self.forecast >= self.target)
+        return self.forecast >= self.target

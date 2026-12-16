@@ -117,7 +117,10 @@ def main():
 
     def step(phase):
         nonlocal tick
-        frame = liquid is not None and (phase in ("prepour", "pour", "return", "settled")) and tick % 2 == 0
+        # Match viewport feedback at every pour command, including fast fills.
+        frame = liquid is not None and (
+            phase == "pour" or (phase in ("prepour", "return", "settled") and tick % 2 == 0)
+        )
         for i in range(HZ // 20):
             world.step(render=frame and i == HZ // 20 - 1)
         data = {

@@ -11,6 +11,7 @@ class FluidEvaluation:
     def __init__(self, stage, bottle, liquid_ml, count):
         self.bottle = bottle
         self.count = count
+        self.previous_points = None
         self.ml_per_particle = liquid_ml / count
         self.cup = cup_dimensions(stage)
         self.cup_xy = np.asarray(UsdGeom.XformCache().GetLocalToWorldTransform(
@@ -39,6 +40,19 @@ class FluidEvaluation:
                      (np.linalg.norm(local[:, :2], axis=1) < np.interp(local[:, 2], z, radii)))
         in_cup = ((points[:, 2] >= CUP_FLOOR) & (points[:, 2] < self.cup.height) &
                   (np.linalg.norm(points[:, :2] - self.cup_xy, axis=1) < self.cup.radius))
+        # Interpolate downward crossings between physics samples for aiming diagnostics.
+        crossing = {}
+        if self.previous_points is not None:
+            prev = self.previous_points
+            down = (prev[:, 2] >= self.cup.height) & (points[:, 2] < self.cup.height) & ~in_bottle
+            if down.any():
+                start = prev[down]
+                delta = points[down] - start
+                t = (self.cup.height - start[:, 2]) / delta[:, 2]
+                offset = start[:, :2] + t[:, None] * delta[:, :2] - self.cup_xy
+                crossing = {"rim_offset_m": np.median(offset, axis=0).tolist(),
+                            "rim_crossing_ml": len(offset) * self.ml_per_particle}
+        self.previous_points = points.copy()
         bottle_points = local[in_bottle]
         bottle_ml = len(bottle_points) * self.ml_per_particle
         mass = bottle_ml / 1000
@@ -46,6 +60,7 @@ class FluidEvaluation:
         if mass:
             wet_com = (BOTTLE_MASS * self.dry_com + mass * bottle_points.mean(axis=0)) / (BOTTLE_MASS + mass)
         return {
+            **crossing,
             "bottle_ml": bottle_ml,
             "cup_fraction": float(in_cup.sum() * self.ml_per_particle / self.cup.capacity_ml),
             "outside_ml": (self.count - np.count_nonzero(in_bottle | in_cup)) * self.ml_per_particle,

@@ -53,14 +53,20 @@ def run_motion(bridge, kinematics, observation, dry=False, on_decision=None):
     spout_tool = tool.T @ (grasp_center + half_height * up - tcp)
     axis_tool = tool.T @ up
     yield from move("lift", motion[2])
+    # Limit the peak flow for smaller cups. Use only measured dimensions.
+    cup_height = observation.cup_rim[2] - observation.cup_base[2]
+    capacity_ml = np.pi * observation.cup_radius**2 * cup_height * 1e6
+    max_angle = float(np.clip(86 + 0.085 * capacity_ml, 92, 108))
     align, angles, pour = plan_pour(
-        kinematics, bridge.joint_angles(), observation, spout_tool, axis_tool, 103.0,
+        kinematics, bridge.joint_angles(), observation, spout_tool, axis_tool, max_angle,
     )
     yield from move("align_spout", align)
     yield from hold("prepour", 0.25)
-    print(f"PIPER_POUR_PATH_READY tilt_deg={angles[-1]}", flush=True)
-    # The level estimate reads low near the rim, and the stream continues during return.
-    stop = PourStop(target=0.83, lag_s=0.40)
+    # Deep pours leave less water in the bottle, so flow decays faster on return.
+    # Shorten the forecast progressively over the final three degrees of tilt.
+    lag_s = 0.45 - 0.05 * max(0.0, max_angle - 105.0)
+    print(f"PIPER_POUR_PATH_READY tilt_deg={angles[-1]:.2f} forecast_s={lag_s:.3f}", flush=True)
+    stop = PourStop(target=0.84, lag_s=lag_s)
     stop_reason = "dry run" if dry else "pour time limit"
     last_seen = None
     commanded = [bridge.joint_angles()]

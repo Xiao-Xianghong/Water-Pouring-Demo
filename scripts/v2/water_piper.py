@@ -14,7 +14,9 @@ from water_scene import WATER, box, material
 
 ARM_BASE = (-0.450, 0, -0.100)
 GRASP_DEPTH = 0.014  # Place the bottle between the pads, behind the nominal TCP.
-POUR_OFFSET_M = 0.030
+# Shorten the free jet and aim upstream by its typical horizontal travel.
+POUR_GAP_M = 0.065
+POUR_OFFSET_M = 0.022
 
 PROJECT = Path(__file__).resolve().parents[2]
 shared = str(PROJECT / "scripts")
@@ -112,7 +114,7 @@ def plan_pour(kinematics, joints, observation, spout_tool, axis_tool, max_angle)
         # Keep the lowest part of the bottle clear of the cup on the way into the pour.
         clearance = (observation.bottle_height * max(0, axis[2]) +
                      observation.bottle_radius * np.linalg.norm(axis[:2]))
-        return np.array([*mouth_xy, cup_rim[2] + max(0.095, clearance + 0.025)])
+        return np.array([*mouth_xy, cup_rim[2] + max(POUR_GAP_M, clearance + 0.025)])
 
     def solve_mouth(mouth, axis, seed):
         # The cylindrical bottle can rotate freely about its own axis.
