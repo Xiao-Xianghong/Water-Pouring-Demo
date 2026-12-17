@@ -89,7 +89,12 @@ def plan_pickup(kinematics, grasp_center, cup_rim, half_height):
     lift = np.array([*grasp[:2], max(grasp[2] + 0.085, cup_rim[2] + half_height + 0.035)])
     targets = [approach, grasp, lift]
     motion = []
-    q = solve(approach, heading, seed)
+    try:
+        q = solve(approach, heading, seed)
+    except RuntimeError:
+        # Near the base the original seed can converge to a joint limit.
+        # Start from a horizontal wrist and keep the same Cartesian target.
+        q = solve(approach, heading, np.deg2rad([0, 60, -5, 0, -50, 0]))
     motion.append([q])
     for start, end in zip(targets, targets[1:]):
         section = []

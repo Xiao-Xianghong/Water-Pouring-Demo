@@ -12,7 +12,7 @@ import numpy as np
 PROJECT = Path(__file__).resolve().parents[1]
 
 
-def segment(rgb, gpu):
+def segment(rgb, gpu, two_bottles=False):
     runtime = PROJECT / "envs/text_perception"
     env = os.environ.copy()
     for name in ("PYTHONHOME", "LD_LIBRARY_PATH"):
@@ -26,7 +26,7 @@ def segment(rgb, gpu):
         log = Path(folder) / "worker.log"
         np.save(request, np.ascontiguousarray(rgb[..., :3]))
         command = [str(runtime / "bin/python"), str(Path(__file__).resolve()),
-                   str(request), str(response), str(gpu)]
+                   str(request), str(response), str(gpu), str(int(two_bottles))]
         try:
             with log.open("wb") as output:
                 result = subprocess.run(command, env=env, stdin=subprocess.DEVNULL,
@@ -43,7 +43,7 @@ def segment(rgb, gpu):
             return {name: masks[name] for name in masks.files}
 
 
-def serve(request, response, gpu):
+def serve(request, response, gpu, two_bottles):
     import json
 
     import torch
@@ -85,6 +85,20 @@ def serve(request, response, gpu):
                   flush=True)
             if not proposals:
                 raise RuntimeError(f"No text detection for {name}: {text}")
+            if two_bottles:
+                for proposal in proposals:
+                    box = np.array(proposal["box"])
+                    if "bottle" not in boxes:
+                        boxes["bottle"] = box
+                        continue
+                    other = boxes["bottle"]
+                    overlap = np.maximum(0, np.minimum(box[2:], other[2:]) - np.maximum(box[:2], other[:2]))
+                    if overlap.prod() < .4 * min(np.prod(box[2:]-box[:2]), np.prod(other[2:]-other[:2])):
+                        boxes["cup"] = box
+                        break
+                if "cup" not in boxes:
+                    raise RuntimeError("Expected two separate water bottles")
+                break
             box = np.array(proposals[0]["box"])
             box[0::2] = box[0::2].clip(0, image.width - 1)
             box[1::2] = box[1::2].clip(0, image.height - 1)
@@ -99,4 +113,4 @@ def serve(request, response, gpu):
 
 
 if __name__ == "__main__":
-    serve(sys.argv[1], sys.argv[2], int(sys.argv[3]))
+    serve(sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4:] == ["1"])
