@@ -6,7 +6,28 @@ A demo about pouring water without spilling out the water. Dynamic robotic tasks
 
 [v3](scene/WaterPouring_v3.usda) 可切换不透明圆柱杯和透明窄口 PET 瓶。[v2](scene/WaterPouring_v2.usda) 保留原来的杯子场景。两版都只用一台斜俯视 RGB-D 相机。
 
+## v3 倒水演示
+
+两段 GIF 均以约 2 倍速循环播放。左侧是 Isaac Sim 仿真，右侧先显示供水瓶分割、主轴、抓取中点和接水口，再切换到液面特写。蓝线表示容积占比的滑动均值，黄线表示动态停止阈值。机械臂回正时，右侧保留触发这一动作的画面。最后显示的静置结果由仿真粒子统计，仅用于验收。
+
+### 不透明圆柱杯
+
+从杯口测量液面深度，按液面高度占有效杯高的比例估算水量。
+
+![PiPER 向不透明水杯倒水，右侧同步显示分割、液面高度、上涨速度和回正判断](docs/media/pouring-cup.gif)
+
+### 透明矿泉水瓶
+
+从瓶身两侧观察液面，结合空瓶轮廓换算容积占比，计入瓶肩和瓶颈收窄的影响。
+
+![PiPER 向透明窄口瓶倒水，右侧同步显示双瓶分割、液面高度、上涨速度和回正判断](docs/media/pouring-bottle.gif)
+
+<details>
+<summary>查看原演示</summary>
+
 <img width="960" height="527" alt="Pouring_Water_5x" src="https://github.com/user-attachments/assets/67052e9e-6771-407b-837a-406539813f10" />
+
+</details>
 
 ## 准备环境
 
